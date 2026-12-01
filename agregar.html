@@ -308,7 +308,7 @@ $("enviar").addEventListener("click", async () => {
       throw err;
     }
     try { localStorage.setItem("ultimoEnvio", String(Date.now())); } catch (e) {}
-    setMsg("¡Enviado! Gracias, revisaremos tu carátula.", "ok");
+    setMsg("¡Enviado! Gracias, revisaremos tu juego.", "ok");
   } catch (e) {
     console.error("Error al enviar:", e, e.detalle || "");
     let txt;
