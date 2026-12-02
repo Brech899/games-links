@@ -89,6 +89,22 @@ button.card{width:100%;padding:0;border:0;background:none;font:inherit;text-alig
 .opcion{display:block;padding:12px 16px;border-radius:8px;background:#ff6b6b;color:#17161a;font-weight:700;text-align:center;text-decoration:none}
 .opcion:hover,.opcion:focus-visible{background:#ffd166}
 .opcion:focus-visible{outline:2px solid #fff;outline-offset:3px}
+/* Barra fija con buscador y letras. */
+[hidden]{display:none !important}
+#barra{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:rgba(15,14,18,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,.14)}
+.barra-in{max-width:1100px;margin:0 auto;padding:10px 20px;display:grid;gap:8px}
+.buscar-fila{display:flex;align-items:center;gap:12px}
+#buscador{flex:1;min-width:0;padding:10px 14px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(255,255,255,.08);color:#f2efe9;font:inherit;-webkit-appearance:none;appearance:none}
+#buscador::placeholder{color:#b9b4ab}
+#buscador:focus-visible{outline:2px solid #ffd166;outline-offset:2px}
+#contador{color:#ffd166;font-size:.85rem;white-space:nowrap}
+#letras{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+#letras::-webkit-scrollbar{display:none}
+#letras button{flex:0 0 auto;min-width:32px;height:32px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:#ffd166;font:inherit;font-weight:700;cursor:pointer}
+#letras button:hover:not(:disabled),#letras button:focus-visible{background:#ff6b6b;color:#17161a}
+#letras button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#letras button:disabled{opacity:.3;cursor:default}
+.sin-resultados{grid-column:1/-1;text-align:center;color:#f2efe9;padding:40px 0}
 </style>
 </head>
 <body>
@@ -113,6 +129,15 @@ button.card{width:100%;padding:0;border:0;background:none;font:inherit;text-alig
     </div>
   </div>
 </header>
+<div id="barra">
+  <div class="barra-in">
+    <div class="buscar-fila">
+      <input type="search" id="buscador" placeholder="Buscar juego…" autocomplete="off" aria-label="Buscar juego">
+      <span id="contador" aria-live="polite"></span>
+    </div>
+    <nav id="letras" aria-label="Ir a la letra"></nav>
+  </div>
+</div>
 <main id="grid"></main>
 <dialog class="notice" id="notice-dialog" aria-labelledby="notice-title">
     <h2 id="notice-title">Leer Atentamente 👀</h2>
@@ -290,6 +315,10 @@ opcionesDialog.addEventListener("click", e => {
 
 const grid = document.getElementById("grid");
 // Se descartan las entradas vacías, se ordenan alfabéticamente y se construye una tarjeta por juego.
+// Se guardan las tarjetas y encabezados para el buscador y la barra de letras.
+const tarjetas = [];
+const encabezados = {};
+const normalizar = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 let currentLetter = "";
 items
   .filter(it => it.titulo)
@@ -303,6 +332,7 @@ items
     heading.className = "letter-heading";
     heading.textContent = letter;
     grid.appendChild(heading);
+    encabezados[letter] = heading;
     currentLetter = letter;
   }
 
@@ -340,7 +370,67 @@ items
   }
   a.appendChild(cover);
   grid.appendChild(a);
+  tarjetas.push({ el: a, texto: normalizar(it.titulo), letra: letter });
 });
+
+// ===== Buscador y barra de letras =====
+const buscador = document.getElementById("buscador");
+const contador = document.getElementById("contador");
+const barraLetras = document.getElementById("letras");
+const barra = document.getElementById("barra");
+
+const sinResultados = document.createElement("p");
+sinResultados.className = "sin-resultados";
+sinResultados.textContent = "No se encontró ningún juego con ese nombre.";
+sinResultados.hidden = true;
+grid.appendChild(sinResultados);
+
+// Letras: A–Z, más Ñ y # solo si existen juegos con esas iniciales.
+const alfabeto = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+if (encabezados["Ñ"]) alfabeto.splice(alfabeto.indexOf("O"), 0, "Ñ");
+if (encabezados["#"]) alfabeto.unshift("#");
+
+function irALetra(l) {
+  const h = encabezados[l];
+  if (!h || h.hidden) return;
+  const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const margenSeguro = parseFloat(getComputedStyle(document.documentElement).paddingTop) || 0;
+  const y = h.getBoundingClientRect().top + window.scrollY - barra.offsetHeight - margenSeguro - 12;
+  window.scrollTo({ top: Math.max(0, y), behavior: reducir ? "auto" : "smooth" });
+}
+
+const botonesLetra = alfabeto.map(l => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = l;
+  b.dataset.letra = l;
+  b.setAttribute("aria-label", "Ir a la letra " + l);
+  b.addEventListener("click", () => irALetra(l));
+  barraLetras.appendChild(b);
+  return b;
+});
+
+// Muestra solo los juegos que coinciden (sin distinguir mayúsculas ni tildes)
+// y deja activas únicamente las letras que tienen resultados.
+function filtrar() {
+  const q = normalizar(buscador.value.trim());
+  const porLetra = {};
+  let total = 0;
+  tarjetas.forEach(t => {
+    const ok = !q || t.texto.includes(q);
+    t.el.hidden = !ok;
+    if (ok) { porLetra[t.letra] = (porLetra[t.letra] || 0) + 1; total++; }
+  });
+  Object.keys(encabezados).forEach(l => { encabezados[l].hidden = !porLetra[l]; });
+  botonesLetra.forEach(b => { b.disabled = !porLetra[b.dataset.letra]; });
+  sinResultados.hidden = total !== 0;
+  contador.textContent = q ? total + (total === 1 ? " resultado" : " resultados") : "";
+}
+buscador.addEventListener("input", filtrar);
+buscador.addEventListener("keydown", e => {
+  if (e.key === "Escape") { buscador.value = ""; filtrar(); }
+});
+filtrar();
 </script>
 </body>
 </html>
