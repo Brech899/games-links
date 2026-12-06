@@ -110,6 +110,14 @@ button.card{width:100%;padding:0;border:0;background:none;font:inherit;text-alig
 #letras button:focus-visible{outline:2px solid #fff;outline-offset:1px}
 #letras button:disabled{opacity:.3;cursor:default}
 .sin-resultados{grid-column:1/-1;text-align:center;color:#f2efe9;padding:40px 0}
+/* Logo del encabezado: botón redondo que cambia de imagen al presionarlo. */
+.logo-btn{flex:0 0 auto;padding:0;border:0;background:none;border-radius:50%;line-height:0;cursor:pointer;transition:transform .15s ease}
+.logo-btn:hover{transform:scale(1.06) rotate(-4deg)}
+.logo-btn:active{transform:scale(.94)}
+.logo-btn:focus-visible{outline:2px solid #ffd166;outline-offset:3px}
+#logo{display:block;border-radius:50%;object-fit:cover;transition:opacity .18s ease}
+#logo.cambiando{opacity:0}
+@media (prefers-reduced-motion: reduce){.logo-btn,#logo{transition:none}.logo-btn:hover{transform:none}}
 </style>
 </head>
 <body>
@@ -123,10 +131,10 @@ button.card{width:100%;padding:0;border:0;background:none;font:inherit;text-alig
 </div>
 <header>
   <div style="display: flex; align-items: center; gap: 10px;">
-    <!-- Cambia el enlace y la imagen para personalizar el logo del encabezado. -->
-    <a href="https://www.roblox.com/es/games/4588604953/Criminality" target="_blank" rel="noopener noreferrer" aria-label="Abrir Criminality en Roblox">
-      <img src="https://b3801007.assetcdn.net/3801007/wp-content/uploads/2022/04/Biological-explanations-of-criminality.jpg?lossy=2&strip=1&webp=1" alt="Logo de MIERDIBOYS-GAMES" width="80" height="80" style="border-radius: 50%;">
-    </a>
+    <!-- El logo se elige al azar al cargar y cambia al hacerle clic. Los enlaces están en la lista LOGOS (al final del archivo). -->
+    <button type="button" id="logo-btn" class="logo-btn" aria-label="Cambiar logo" title="Haz clic para cambiar el logo">
+      <img id="logo" alt="Logo de MIERDIBOYS-GAMES" width="80" height="80">
+    </button>
     <div>
       <h1>MIERDIBOYS-GAMES</h1>
       <p>Los juegos de  elenemigos su contraseña siempre sera: elenemigos.com</p>
@@ -436,6 +444,59 @@ buscador.addEventListener("keydown", e => {
   if (e.key === "Escape") { buscador.value = ""; filtrar(); }
 });
 filtrar();
+</script>
+<script>
+// ===== Logo del encabezado =====
+// Para agregar más logos, pega su enlace directo (https://...) como una línea nueva en esta lista.
+const LOGOS = [
+  "https://b3801007.assetcdn.net/3801007/wp-content/uploads/2022/04/Biological-explanations-of-criminality.jpg?lossy=2&strip=1&webp=1",
+  "https://i.redd.it/22ku6htw4u0c1.png",
+  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTuPAEvPU4qDyqn4eZ2FwBUHmaJRM2hXgZEinhjp9rImqPrqgitgkN_1agc&s=10",
+  "https://i.pinimg.com/736x/58/71/ff/5871ff8dfad3006e7200129b1f7ad853.jpg",
+  "https://images.hiwaifu.com/uploads/Api/robot_avatar/202606/bc6b298fd59f0edf408c6af7c9e86a9e.webp",
+  "https://i.pinimg.com/736x/fd/5a/c8/fd5ac829988c1faaacf9adfd30cd0f18.jpg",
+  "https://i.redd.it/5wifxsmd4yyf1.png",
+];
+
+(function () {
+  const img = document.getElementById("logo");
+  const btn = document.getElementById("logo-btn");
+  let disponibles = LOGOS.map(u => String(u).trim()).filter(u => /^https:\/\//i.test(u));
+  if (!img || !btn || disponibles.length === 0) return;
+
+  const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let actual = null;
+  let ocupado = false;
+
+  // Elige un logo al azar distinto del que se está mostrando.
+  function elegir() {
+    const otros = disponibles.filter(u => u !== actual);
+    return otros.length ? otros[Math.floor(Math.random() * otros.length)] : null;
+  }
+
+  // Descarga el logo antes de mostrarlo; si un enlace falla, lo descarta y prueba con otro.
+  function cambiar(primera) {
+    const url = elegir();
+    if (!url || ocupado) return;
+    ocupado = true;
+    const prueba = new Image();
+    prueba.onload = () => {
+      const poner = () => { img.src = url; actual = url; img.classList.remove("cambiando"); ocupado = false; };
+      if (primera || reducir) { poner(); return; }
+      img.classList.add("cambiando");
+      setTimeout(poner, 180);
+    };
+    prueba.onerror = () => {
+      disponibles = disponibles.filter(u => u !== url);
+      ocupado = false;
+      cambiar(primera);
+    };
+    prueba.src = url;
+  }
+
+  cambiar(true);                                   // al entrar o recargar
+  btn.addEventListener("click", () => cambiar(false)); // al hacer clic
+})();
 </script>
 </body>
 </html>
